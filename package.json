@@ -1,7 +1,7 @@
 {
   "name": "gereechain",
   "version": "1.0.0",
-  "description": "GereeChain – milestone escrow with arbiter, deadlines and on-chain reputation",
+  "description": "GereeChain \u2013 milestone escrow with arbiter, deadlines and on-chain reputation",
   "license": "MIT",
   "scripts": {
     "compile": "hardhat compile",
@@ -14,5 +14,8 @@
     "@nomicfoundation/hardhat-toolbox": "^5.0.0",
     "hardhat": "^2.22.0",
     "solc": "^0.8.24"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }
