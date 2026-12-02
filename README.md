@@ -1,12 +1,12 @@
-# GereeChain – milestone escrow for freelancers on Ethereum
+# GereeChain – milestone freelance escrow on Ethereum
 
 A client splits a job into milestones and locks the full budget in a smart contract. A freelancer
 delivers the milestones one by one and is paid for each as soon as it is approved, or automatically
 if the client stays silent for 7 days. If the two sides disagree, an arbiter they chose up front
 splits the remaining funds. After the job, both sides rate each other on-chain.
 
-**Live site:** GitHub Pages, once enabled (Sepolia testnet)  
-**Contract:** not deployed yet – use `frontend/deploy.html`, then put the address in `frontend/config.js`
+**Live site:** https://mzayanaa19.github.io/gereechain/ (Sepolia testnet)  
+**Contract:** `0x…` _(not deployed yet – see "Deploying to Sepolia" below, then replace this line with the Sepolia Etherscan link)_
 
 ## Project layout
 | Path | What it is |
@@ -42,6 +42,17 @@ npm run export    # compile and copy ABI/bytecode into frontend/abi.js
 1. Get free Sepolia ETH from a faucet.
 2. Open `deploy.html`, connect MetaMask, click **Deploy**, confirm in MetaMask.
 3. Copy the address into `contractAddress` in `frontend/config.js`, commit and push.
+
+## Trying it out
+1. Install [MetaMask](https://metamask.io) and create **two accounts** (client and freelancer), plus note a third address to use as the arbiter.
+2. Fund the accounts with Sepolia ETH from a faucet.
+3. Open the live site, click **Connect wallet** and switch MetaMask to Sepolia if asked.
+4. As the **client**: open **Post a job**, enter a title, the arbiter address, a deadline and two milestones, then **Create job and lock ETH**.
+5. Switch MetaMask to the **freelancer** account: in **Open jobs** click **Take job**, then in **My jobs** paste a link and **Submit**.
+6. Switch back to the **client**: in **My jobs** click **Approve & pay**. Repeat for the second milestone (or open a dispute and resolve it from the arbiter account).
+7. When the job is closed, rate each other, then open **Profile** and **Withdraw** the balance.
+
+Use the **EN / MN** button to switch the interface between English and Mongolian.
 
 ## Running locally (optional)
 `npx hardhat node`, then `npx hardhat run scripts/deploy.js --network localhost`.
