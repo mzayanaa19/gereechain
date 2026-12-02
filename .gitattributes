@@ -1,0 +1,5 @@
+# GitHub language statistics (linguist):
+# generated ABI/bytecode and the bundled ethers library are not hand-written code.
+frontend/abi.js                  linguist-generated=true
+frontend/vendor/**               linguist-vendored=true
+package-lock.json                linguist-generated=true
