@@ -1,7 +1,7 @@
 // Network + contract settings for the website.
 // After deploying (deploy.html), paste the new address into contractAddress.
 const CONFIG = {
-  contractAddress: "", // e.g. "0x1234..."; can also be set with ?c=0x... in the URL
+  contractAddress: "0x77a622EeA7dF18812e28C243C07Bc1862ef0d39d", // Sepolia; can be overridden with ?c=0x... in the URL
   network: {
     chainId: "0xaa36a7", // Sepolia (11155111). Local Hardhat node: "0x7a69"
     chainName: "Sepolia",

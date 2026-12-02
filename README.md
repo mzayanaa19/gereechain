@@ -6,7 +6,7 @@ if the client stays silent for 7 days. If the two sides disagree, an arbiter the
 splits the remaining funds. After the job, both sides rate each other on-chain.
 
 **Live site:** https://mzayanaa19.github.io/gereechain/ (Sepolia testnet)  
-**Contract:** `0x…` _(not deployed yet – see "Deploying to Sepolia" below, then replace this line with the Sepolia Etherscan link)_
+**Contract:** [0x77a622EeA7dF18812e28C243C07Bc1862ef0d39d](https://sepolia.etherscan.io/address/0x77a622EeA7dF18812e28C243C07Bc1862ef0d39d)
 
 ## Project layout
 | Path | What it is |
@@ -41,7 +41,7 @@ npm run export    # compile and copy ABI/bytecode into frontend/abi.js
 ## Deploying to Sepolia
 1. Get free Sepolia ETH from a faucet.
 2. Open `deploy.html`, connect MetaMask, click **Deploy**, confirm in MetaMask.
-3. Copy the address into `contractAddress` in `frontend/config.js`, commit and push.
+3. Copy the address into `contractAddress` in `frontend/config.js`, commit and push (only needed when redeploying).
 
 ## Trying it out
 1. Install [MetaMask](https://metamask.io) and create **two accounts** (client and freelancer), plus note a third address to use as the arbiter.
