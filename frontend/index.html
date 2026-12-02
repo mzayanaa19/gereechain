@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GereeChain — үе шаттай фриланс гэрээ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23f5b942%22%3E◆%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="abi.js"></script>
+<script src="i18n.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◆</span> Geree<b>Chain</b></div>
+  <div class="top-right">
+    <button class="ghost small" id="langBtn">EN</button>
+    <span class="chip" id="netChip">Sepolia</span>
+    <button id="connectBtn" data-i18n="connect">Хэтэвч холбох</button>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="tagline" data-i18n="tagline"></p>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <nav class="tabs" role="tablist">
+    <button class="tab active" data-tab="open" data-i18n="tabOpen"></button>
+    <button class="tab" data-tab="mine" data-i18n="tabMine"></button>
+    <button class="tab" data-tab="create" data-i18n="tabCreate"></button>
+    <button class="tab" data-tab="profile" data-i18n="tabProfile"></button>
+    <button class="ghost small refresh" id="refreshBtn" data-i18n="refresh"></button>
+  </nav>
+
+  <!-- Open jobs -->
+  <section class="panel" id="tab-open">
+    <div class="grid" id="openList"></div>
+  </section>
+
+  <!-- My jobs -->
+  <section class="panel" id="tab-mine" hidden>
+    <div class="grid" id="mineList"></div>
+  </section>
+
+  <!-- Create -->
+  <section class="panel" id="tab-create" hidden>
+    <form class="card form" id="createForm">
+      <label><span data-i18n="jobTitle"></span>
+        <input id="fTitle" required maxlength="120" data-i18n-ph="jobTitlePh">
+      </label>
+      <div class="two">
+        <label><span data-i18n="arbiter"></span>
+          <input id="fArbiter" required placeholder="0x…" pattern="^0x[a-fA-F0-9]{40}$">
+          <small data-i18n="arbiterHint"></small>
+        </label>
+        <label><span data-i18n="deadline"></span>
+          <input id="fDeadline" type="date" required>
+        </label>
+      </div>
+      <fieldset>
+        <legend data-i18n="milestones"></legend>
+        <div id="msRows"></div>
+        <button type="button" class="ghost small" id="addMsBtn" data-i18n="addMs"></button>
+      </fieldset>
+      <div class="total"><span data-i18n="total"></span>: <b id="fTotal">0</b> ETH</div>
+      <button type="submit" data-i18n="createBtn"></button>
+    </form>
+  </section>
+
+  <!-- Profile -->
+  <section class="panel" id="tab-profile" hidden>
+    <div class="card profile" id="profileCard"></div>
+    <div class="card form">
+      <label><span data-i18n="lookup"></span>
+        <div class="inline"><input id="lookupAddr" placeholder="0x…"><button class="ghost" id="lookupBtn" data-i18n="lookupBtn"></button></div>
+      </label>
+      <div id="lookupResult"></div>
+    </div>
+  </section>
+</main>
+
+<footer class="foot"><span data-i18n="footer"></span> · <a href="deploy.html">deploy.html</a> · <span id="contractLink"></span></footer>
+
+<script src="app.js"></script>
+</body>
+</html>

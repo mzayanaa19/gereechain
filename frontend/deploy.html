@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GereeChain — контракт байршуулах</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23f5b942%22%3E◆%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="vendor/ethers.umd.min.js"></script>
+<script src="config.js"></script>
+<script src="abi.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◆</span> Geree<b>Chain</b> · deploy</div>
+  <a href="./">← App</a>
+</header>
+<main class="wrap">
+  <div class="card form">
+    <h2 style="margin:0">Контракт байршуулах / Deploy the contract</h2>
+    <p class="empty">
+      MetaMask-аар GereeChain контрактыг <b>Sepolia</b> сүлжээнд байршуулна. Хувийн түлхүүр файлд хадгалагдахгүй.<br>
+      Deploys GereeChain to <b>Sepolia</b> from MetaMask. No private key is stored anywhere.
+    </p>
+    <button id="deployBtn">Deploy</button>
+    <div id="toast" class="toast" hidden></div>
+    <div id="result" hidden>
+      <p>Хаяг / Address: <code id="addr"></code></p>
+      <p class="empty">
+        1. <code>frontend/config.js</code> доторх <code>contractAddress</code>-д энэ хаягийг хийгээд commit хийнэ үү.<br>
+        2. Түр туршихдаа: энэ хөтөч дээр хаяг хадгалагдсан тул <a href="./">апп руу буцахад</a> шууд ажиллана.
+      </p>
+    </div>
+  </div>
+</main>
+<script>
+const box = document.getElementById("toast");
+function say(msg, kind = "") { box.textContent = msg; box.className = `toast ${kind}`; box.hidden = false; }
+
+document.getElementById("deployBtn").addEventListener("click", async () => {
+  if (!window.ethereum) return say("MetaMask олдсонгүй / MetaMask not found", "err");
+  try {
+    await window.ethereum.request({ method: "eth_requestAccounts" });
+    const want = CONFIG.network.chainId.toLowerCase();
+    const have = (await window.ethereum.request({ method: "eth_chainId" })).toLowerCase();
+    if (have !== want) {
+      try {
+        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
+      } catch (e) {
+        if (e.code !== 4902) throw e;
+        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CONFIG.network] });
+      }
+    }
+    const signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
+    say("Гүйлгээг MetaMask-д баталгаажуулна уу… / Confirm in MetaMask…");
+    const factory = new ethers.ContractFactory(ABI, BYTECODE, signer);
+    const c = await factory.deploy();
+    say("Блок хүлээж байна… / Waiting for the block…");
+    await c.waitForDeployment();
+    const addr = await c.getAddress();
+    localStorage.setItem("geree.contract", addr);
+    document.getElementById("addr").textContent = addr;
+    document.getElementById("result").hidden = false;
+    say("Амжилттай! / Deployed!", "ok");
+  } catch (e) {
+    say("Алдаа / Error: " + (e.shortMessage || e.message), "err");
+  }
+});
+</script>
+</body>
+</html>

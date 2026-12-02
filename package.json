@@ -1,0 +1,18 @@
+{
+  "name": "gereechain",
+  "version": "1.0.0",
+  "description": "GereeChain – milestone escrow with arbiter, deadlines and on-chain reputation",
+  "license": "MIT",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "export": "hardhat compile && node scripts/export-abi.js",
+    "node": "hardhat node",
+    "deploy:local": "hardhat run scripts/deploy.js --network localhost"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "hardhat": "^2.22.0",
+    "solc": "^0.8.24"
+  }
+}
