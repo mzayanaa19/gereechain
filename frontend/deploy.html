@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="mn">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GereeChain — контракт байршуулах</title>
+<title>GereeChain — deploy the contract</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23f5b942%22%3E◆%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/ethers.umd.min.js"></script>
@@ -12,59 +12,133 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">◆</span> Geree<b>Chain</b> · deploy</div>
-  <a href="./">← App</a>
-</header>
-<main class="wrap">
-  <div class="card form">
-    <h2 style="margin:0">Контракт байршуулах / Deploy the contract</h2>
-    <p class="empty">
-      MetaMask-аар GereeChain контрактыг <b>Sepolia</b> сүлжээнд байршуулна. Хувийн түлхүүр файлд хадгалагдахгүй.<br>
-      Deploys GereeChain to <b>Sepolia</b> from MetaMask. No private key is stored anywhere.
-    </p>
-    <button id="deployBtn">Deploy</button>
-    <div id="toast" class="toast" hidden></div>
-    <div id="result" hidden>
-      <p>Хаяг / Address: <code id="addr"></code></p>
-      <p class="empty">
-        1. <code>frontend/config.js</code> доторх <code>contractAddress</code>-д энэ хаягийг хийгээд commit хийнэ үү.<br>
-        2. Түр туршихдаа: энэ хөтөч дээр хаяг хадгалагдсан тул <a href="./">апп руу буцахад</a> шууд ажиллана.
-      </p>
-    </div>
+  <a class="brand" href="./"><span class="logo">◆</span> Geree<b>Chain</b></a>
+  <div class="top-right">
+    <a class="toplink" href="how.html">How it works</a>
+    <a class="toplink" href="./">← Back to the app</a>
   </div>
+</header>
+
+<main class="wrap narrow">
+  <section class="card form deploy">
+    <h1>Deploy the contract</h1>
+    <p class="muted">
+      This page deploys a fresh copy of the GereeChain contract to the network set in
+      <code>config.js</code> (Sepolia by default), straight from your MetaMask wallet.
+      No private key is ever written to a file.
+    </p>
+
+    <ol class="steps">
+      <li>
+        <b>Get test ETH.</b>
+        Deploying costs a little gas. Use any Sepolia faucet to fund your MetaMask account.
+      </li>
+      <li>
+        <b>Click Deploy.</b>
+        MetaMask asks you to switch network (if needed) and to confirm the deployment transaction.
+      </li>
+      <li>
+        <b>Save the address.</b>
+        Paste the address shown below into <code>contractAddress</code> in
+        <code>frontend/config.js</code>, then commit and push.
+      </li>
+    </ol>
+
+    <dl class="netinfo">
+      <div><dt>Network</dt><dd id="netName">—</dd></div>
+      <div><dt>Chain ID</dt><dd id="netId">—</dd></div>
+      <div><dt>Current address in config.js</dt><dd id="cfgAddr">—</dd></div>
+    </dl>
+
+    <button id="deployBtn">Deploy GereeChain</button>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <div id="result" class="result" hidden>
+      <h2>Deployed ✓</h2>
+      <p>Contract address:</p>
+      <p><code id="addr" class="big"></code> <button class="ghost small" id="copyBtn">Copy</button></p>
+      <p class="muted">
+        The address is also saved in this browser, so the <a href="./">app</a> works right away
+        on this computer. Other visitors need the address in <code>config.js</code>, or a link
+        like <code>index.html?c=0x…</code>.
+      </p>
+      <p><a id="explorerLink" target="_blank" rel="noopener">View on block explorer ↗</a></p>
+    </div>
+  </section>
+
+  <section class="card faq">
+    <h2>Troubleshooting</h2>
+    <details>
+      <summary>MetaMask does not open</summary>
+      <p>Make sure the MetaMask extension is installed and unlocked, and that pop-ups are allowed for this site.</p>
+    </details>
+    <details>
+      <summary>"Insufficient funds"</summary>
+      <p>Your account needs Sepolia ETH to pay for gas. Request some from a faucet and try again.</p>
+    </details>
+    <details>
+      <summary>Deploying to a local Hardhat node</summary>
+      <p>
+        Start <code>npx hardhat node</code>, set <code>chainId: "0x7a69"</code> and
+        <code>rpcUrls: ["http://127.0.0.1:8545"]</code> in <code>config.js</code>, import a
+        Hardhat test account into MetaMask, then use this page as usual.
+      </p>
+    </details>
+  </section>
 </main>
+
+<footer class="foot">Educational project. Use on testnets only.</footer>
+
 <script>
-const box = document.getElementById("toast");
+const $ = (id) => document.getElementById(id);
+const box = $("toast");
 function say(msg, kind = "") { box.textContent = msg; box.className = `toast ${kind}`; box.hidden = false; }
 
-document.getElementById("deployBtn").addEventListener("click", async () => {
-  if (!window.ethereum) return say("MetaMask олдсонгүй / MetaMask not found", "err");
+$("netName").textContent = CONFIG.network.chainName;
+$("netId").textContent = `${parseInt(CONFIG.network.chainId, 16)} (${CONFIG.network.chainId})`;
+$("cfgAddr").textContent = CONFIG.contractAddress || "not set yet";
+
+async function switchNetwork() {
+  const want = CONFIG.network.chainId.toLowerCase();
+  const have = (await window.ethereum.request({ method: "eth_chainId" })).toLowerCase();
+  if (have === want) return;
+  try {
+    await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
+  } catch (e) {
+    if (e.code !== 4902) throw e;
+    await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CONFIG.network] });
+  }
+}
+
+$("deployBtn").addEventListener("click", async () => {
+  if (!window.ethereum) return say("MetaMask not found. Please install it first.", "err");
+  $("deployBtn").disabled = true;
   try {
     await window.ethereum.request({ method: "eth_requestAccounts" });
-    const want = CONFIG.network.chainId.toLowerCase();
-    const have = (await window.ethereum.request({ method: "eth_chainId" })).toLowerCase();
-    if (have !== want) {
-      try {
-        await window.ethereum.request({ method: "wallet_switchEthereumChain", params: [{ chainId: want }] });
-      } catch (e) {
-        if (e.code !== 4902) throw e;
-        await window.ethereum.request({ method: "wallet_addEthereumChain", params: [CONFIG.network] });
-      }
-    }
+    await switchNetwork();
     const signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
-    say("Гүйлгээг MetaMask-д баталгаажуулна уу… / Confirm in MetaMask…");
-    const factory = new ethers.ContractFactory(ABI, BYTECODE, signer);
-    const c = await factory.deploy();
-    say("Блок хүлээж байна… / Waiting for the block…");
-    await c.waitForDeployment();
-    const addr = await c.getAddress();
+    say("Confirm the deployment in MetaMask…");
+    const contract = await new ethers.ContractFactory(ABI, BYTECODE, signer).deploy();
+    say("Waiting for the transaction to be mined…");
+    await contract.waitForDeployment();
+    const addr = await contract.getAddress();
     localStorage.setItem("geree.contract", addr);
-    document.getElementById("addr").textContent = addr;
-    document.getElementById("result").hidden = false;
-    say("Амжилттай! / Deployed!", "ok");
+    $("addr").textContent = addr;
+    const explorer = CONFIG.network.blockExplorerUrls?.[0];
+    if (explorer) $("explorerLink").href = `${explorer}/address/${addr}`;
+    else $("explorerLink").hidden = true;
+    $("result").hidden = false;
+    say("Contract deployed!", "ok");
   } catch (e) {
-    say("Алдаа / Error: " + (e.shortMessage || e.message), "err");
+    say("Error: " + (e.shortMessage || e.message), "err");
+  } finally {
+    $("deployBtn").disabled = false;
   }
+});
+
+$("copyBtn").addEventListener("click", async () => {
+  await navigator.clipboard.writeText($("addr").textContent);
+  $("copyBtn").textContent = "Copied ✓";
 });
 </script>
 </body>

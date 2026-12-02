@@ -1,34 +1,36 @@
 // GereeChain frontend: plain JavaScript + ethers v6, no build step.
+// Markup lives in <template> elements in index.html; this file only wires data and events.
 
 const REVIEW_PERIOD = 7 * 24 * 3600; // must match the contract
 const ZERO = "0x0000000000000000000000000000000000000000";
 const ADDRESS = contractAddress();
 
-const state = {
-  readProvider: null, // public RPC, used before a wallet is connected
-  signer: null,
-  account: null,
-  contract: null,
-  jobs: [], // [{ id, job, ms, ratedByMe }]
-  tab: "open",
-};
+const state = { readProvider: null, signer: null, account: null, contract: null, jobs: [] };
 
 const $ = (id) => document.getElementById(id);
 const same = (a, b) => a && b && a.toLowerCase() === b.toLowerCase();
 const short = (a) => (a && a !== ZERO ? `${a.slice(0, 6)}…${a.slice(-4)}` : "—");
 const fmt = (wei) => Number(ethers.formatEther(wei)).toLocaleString(undefined, { maximumFractionDigits: 6 });
+const now = () => Math.floor(Date.now() / 1000);
 
-// Build DOM nodes without innerHTML, so on-chain text can never inject HTML.
-function el(tag, props = {}, ...kids) {
-  const n = document.createElement(tag);
-  for (const [k, v] of Object.entries(props)) {
-    if (k === "class") n.className = v;
-    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
-    else if (k in n) n[k] = v;
-    else n.setAttribute(k, v);
-  }
-  n.append(...kids.flat().filter((x) => x !== null && x !== undefined && x !== false));
+/** Clone a <template> by id. */
+function tpl(id) {
+  const frag = $(id).content.cloneNode(true);
+  applyI18n(frag);
+  return frag;
+}
+
+/** Fill an element (or fragment) field by class name. */
+function fill(root, cls, text) {
+  const n = root.querySelector(`.${cls}`);
+  if (n) n.textContent = text;
   return n;
+}
+
+function emptyState(msgId) {
+  const box = tpl("tpl-empty");
+  box.querySelector(".empty-text").append(tpl(msgId));
+  return box;
 }
 
 function toast(msg, kind = "") {
@@ -42,9 +44,7 @@ function toast(msg, kind = "") {
 // ---------------------------------------------------------------- wallet
 
 function makeContract() {
-  if (!ADDRESS) return;
-  const runner = state.signer || state.readProvider;
-  state.contract = new ethers.Contract(ADDRESS, ABI, runner);
+  if (ADDRESS) state.contract = new ethers.Contract(ADDRESS, ABI, state.signer || state.readProvider);
 }
 
 async function ensureNetwork() {
@@ -66,8 +66,7 @@ async function connect() {
   try {
     await window.ethereum.request({ method: "eth_requestAccounts" });
     await ensureNetwork();
-    const provider = new ethers.BrowserProvider(window.ethereum);
-    state.signer = await provider.getSigner();
+    state.signer = await new ethers.BrowserProvider(window.ethereum).getSigner();
     state.account = await state.signer.getAddress();
     $("connectBtn").textContent = short(state.account);
     $("netChip").classList.add("ok");
@@ -78,10 +77,9 @@ async function connect() {
   }
 }
 
-// ---------------------------------------------------------------- tx helper
+// ---------------------------------------------------------------- transactions
 
 function errMsg(e) {
-  // Try to decode the contract's custom errors (NotAllowed, BadState, …)
   const data = e?.data || e?.info?.error?.data || e?.error?.data;
   if (data && state.contract) {
     try {
@@ -89,7 +87,7 @@ function errMsg(e) {
       if (parsed) return `${t("error")}: ${parsed.name}`;
     } catch (_) {}
   }
-  if (e?.code === "ACTION_REJECTED") return `${t("error")}: rejected`;
+  if (e?.code === "ACTION_REJECTED") return `${t("error")}: ${t("rejected")}`;
   return `${t("error")}: ${e?.shortMessage || e?.reason || e?.message || e}`;
 }
 
@@ -135,40 +133,38 @@ async function loadJobs() {
 // ---------------------------------------------------------------- render
 
 function render() {
-  applyI18n();
-  $("langBtn").textContent = LANG === "mn" ? "EN" : "MN";
-  if (state.account) $("connectBtn").textContent = short(state.account);
   if (!ADDRESS) {
-    const msg = el("p", { class: "empty", textContent: t("noContract") });
-    $("openList").replaceChildren(msg);
-    $("mineList").replaceChildren(msg.cloneNode(true));
-    $("profileCard").replaceChildren(msg.cloneNode(true));
+    for (const id of ["openList", "mineList", "profileCard"]) $(id).replaceChildren(emptyState("tpl-msg-noContract"));
     return;
   }
   const explorer = CONFIG.network.blockExplorerUrls?.[0];
-  $("contractLink").replaceChildren(
-    explorer ? el("a", { href: `${explorer}/address/${ADDRESS}`, target: "_blank", rel: "noopener", textContent: short(ADDRESS) }) : short(ADDRESS)
-  );
+  const link = Object.assign(document.createElement("a"), { textContent: short(ADDRESS), target: "_blank", rel: "noopener" });
+  if (explorer) link.href = `${explorer}/address/${ADDRESS}`;
+  $("contractLink").replaceChildren(link);
 
-  const open = state.jobs.filter((x) => x.job.state === 0n);
+  // Open jobs: search + sort
+  const q = $("searchBox").value.trim().toLowerCase();
+  const sorters = {
+    new: (a, b) => b.id - a.id,
+    amount: (a, b) => (b.job.remaining > a.job.remaining ? 1 : -1),
+    deadline: (a, b) => Number(a.job.deadline - b.job.deadline),
+  };
+  const open = state.jobs
+    .filter((x) => x.job.state === 0n && (!q || x.job.title.toLowerCase().includes(q)))
+    .sort(sorters[$("sortSel").value]);
+  $("openList").replaceChildren(...(open.length ? open.map(jobCard) : [emptyState("tpl-msg-noOpen")]));
+
+  // My jobs
   const mine = state.account
     ? state.jobs.filter(({ job }) => [job.client, job.freelancer, job.arbiter].some((a) => same(a, state.account)))
     : [];
-
-  $("openList").replaceChildren(...(open.length ? open.map(jobCard) : [el("p", { class: "empty", textContent: t("noOpen") })]));
   $("mineList").replaceChildren(
-    ...(!state.account
-      ? [el("p", { class: "empty", textContent: t("connectFirst") })]
-      : mine.length
-      ? mine.map(jobCard)
-      : [el("p", { class: "empty", textContent: t("noMine") })])
+    ...(!state.account ? [emptyState("tpl-msg-connectFirst")] : mine.length ? mine.map(jobCard) : [emptyState("tpl-msg-noMine")])
   );
   renderProfile();
 }
 
-function who(addr) {
-  return same(addr, state.account) ? `${short(addr)} (${t("you")})` : short(addr);
-}
+const who = (addr) => (same(addr, state.account) ? `${short(addr)} (${t("you")})` : short(addr));
 
 function timeLeft(seconds) {
   if (seconds <= 0) return t("expired");
@@ -177,92 +173,107 @@ function timeLeft(seconds) {
   return d > 0 ? `${d} ${t("days")} ${h} ${t("hours")}` : `${h} ${t("hours")}`;
 }
 
-function safeLink(url) {
-  return /^https?:\/\//i.test(url) ? el("a", { href: url, target: "_blank", rel: "noopener noreferrer", textContent: "↗ " + url.slice(0, 40) }) : el("small", { textContent: url });
+function milestoneRow(m, active) {
+  const li = tpl("tpl-ms").firstElementChild;
+  li.classList.add(`m${m.state}`);
+  li.classList.toggle("cur", active);
+  li.dataset.state = m.state;
+  fill(li, "m-title", m.title);
+  fill(li, "m-amt", fmt(m.amount));
+  if (m.proof) {
+    // Only real http(s) links become clickable, so on-chain text can't run javascript: URLs.
+    const isUrl = /^https?:\/\//i.test(m.proof);
+    const n = li.querySelector(isUrl ? ".m-proof" : ".m-proof-text");
+    n.textContent = (isUrl ? "↗ " : "") + m.proof.slice(0, 48);
+    if (isUrl) n.href = m.proof;
+    n.hidden = false;
+  }
+  return li;
 }
 
-function jobCard({ id, job, ms, ratedByMe }) {
-  const now = Math.floor(Date.now() / 1000);
+/** Decide which action templates the current user sees for a job. */
+function actionsFor({ job, ms, ratedByMe }) {
+  const list = [];
+  if (!state.account) return list;
   const st = Number(job.state);
-  const cur = Number(job.current);
+  const cur = ms[Number(job.current)];
+  const isClient = same(job.client, state.account);
+  const isFree = same(job.freelancer, state.account);
+  const isArb = same(job.arbiter, state.account);
+
+  if (st === 0) {
+    if (isClient) list.push("act-cancel");
+    else if (!isArb && now() <= Number(job.deadline)) list.push("act-take");
+  } else if (st === 1) {
+    if (isFree && cur.state === 0n) list.push("act-submit");
+    if (cur.state === 1n) {
+      const left = Number(cur.submittedAt) + REVIEW_PERIOD - now();
+      if (isClient) list.push("act-approve");
+      if (isFree && left <= 0) list.push("act-claim");
+      if (left > 0) list.push(["act-review-wait", left]);
+    }
+    if (isClient && cur.state === 0n && now() > Number(job.deadline)) list.push("act-refund");
+    if (isClient || isFree) list.push("act-dispute");
+  } else if (st === 2 && isArb) {
+    list.push("act-resolve");
+  } else if (st === 3 && (isClient || isFree) && job.freelancer !== ZERO) {
+    list.push(ratedByMe ? "act-rated" : ["act-rate", isClient ? "freelancer" : "client"]);
+  }
+  return list;
+}
+
+function jobCard(entry) {
+  const { id, job, ms } = entry;
+  const card = tpl("tpl-job").firstElementChild;
+  const st = Number(job.state);
   const total = ms.reduce((s, m) => s + m.amount, 0n);
   const paid = ms.filter((m) => m.state === 2n).reduce((s, m) => s + m.amount, 0n);
-  const pct = total ? Number((paid * 100n) / total) : 0;
-  const me = state.account;
-  const isClient = same(job.client, me);
-  const isFree = same(job.freelancer, me);
-  const isArb = same(job.arbiter, me);
-  const curMs = ms[cur];
 
-  const list = el(
-    "ul",
-    { class: "ms" },
-    ms.map((m, i) =>
-      el(
-        "li",
-        { class: `m${m.state} ${i === cur && st === 1 ? "cur" : ""}` },
-        el("span", { class: "dot" }),
-        el("div", {}, m.title, el("small", { textContent: t("ms")[Number(m.state)] }), m.proof ? safeLink(m.proof) : null),
-        el("b", { textContent: `${fmt(m.amount)} ETH` })
-      )
-    )
-  );
+  card.dataset.state = st;
+  card.querySelector(".j-state").classList.add(`s${st}`);
+  fill(card, "j-id", `#${id}`);
+  fill(card, "j-title", job.title);
+  fill(card, "j-client", who(job.client));
+  fill(card, "j-freelancer", who(job.freelancer));
+  fill(card, "j-arbiter", who(job.arbiter));
+  fill(card, "j-deadline", new Date(Number(job.deadline) * 1000).toLocaleDateString());
+  fill(card, "j-left", `(${timeLeft(Number(job.deadline) - now())})`);
+  fill(card, "j-locked", `${fmt(job.remaining)} / ${fmt(total)}`);
+  card.querySelector(".j-bar").style.width = `${total ? Number((paid * 100n) / total) : 0}%`;
+  card.querySelector(".j-ms").append(...ms.map((m, i) => milestoneRow(m, st === 1 && i === Number(job.current))));
 
-  // Role-specific actions
-  const actions = el("div", { class: "actions" });
-  if (state.account) {
-    if (st === 0) {
-      if (isClient) actions.append(el("button", { class: "ghost", textContent: t("cancel"), onclick: () => send("cancelJob", id) }));
-      else if (!isArb && now <= Number(job.deadline)) actions.append(el("button", { textContent: t("take"), onclick: () => send("takeJob", id) }));
-    }
-    if (st === 1) {
-      if (isFree && curMs.state === 0n) {
-        const inp = el("input", { placeholder: t("proofPh") });
-        actions.append(inp, el("button", { class: "blue", textContent: t("submit"), onclick: () => inp.value.trim() && send("submitMilestone", id, inp.value.trim()) }));
-      }
-      if (curMs.state === 1n) {
-        const left = Number(curMs.submittedAt) + REVIEW_PERIOD - now;
-        if (isClient) actions.append(el("button", { textContent: t("approve"), onclick: () => send("approveMilestone", id) }));
-        if (isFree && left <= 0) actions.append(el("button", { textContent: t("claim"), onclick: () => send("claimAfterReview", id) }));
-        if (left > 0) actions.append(el("span", { class: "hint", textContent: `${t("reviewIn")}: ${timeLeft(left)}` }));
-      }
-      if (isClient && curMs.state === 0n && now > Number(job.deadline))
-        actions.append(el("button", { class: "ghost", textContent: t("refund"), onclick: () => send("refundAfterDeadline", id) }));
-      if (isClient || isFree) actions.append(el("button", { class: "danger small", textContent: t("dispute"), onclick: () => send("openDispute", id) }));
-    }
-    if (st === 2 && isArb) {
-      const p = el("input", { type: "number", min: 0, max: 100, placeholder: t("percentPh") });
-      actions.append(p, el("button", { class: "purple", textContent: t("resolve"), onclick: () => p.value !== "" && send("resolveDispute", id, Math.max(0, Math.min(100, Number(p.value)))) }));
-    }
-    if (st === 3 && (isClient || isFree) && job.freelancer !== ZERO) {
-      if (ratedByMe) actions.append(el("span", { class: "hint", textContent: `✓ ${t("rated")}` }));
-      else
-        actions.append(
-          el("span", { class: "hint", textContent: `${t("rate")} ${isClient ? t("freelancer") : t("client")}:` }),
-          ...[1, 2, 3, 4, 5].map((s) => el("button", { class: "ghost small", textContent: "★".repeat(s), onclick: () => send("rate", id, s) }))
-        );
-    }
+  const box = card.querySelector(".j-actions");
+  for (const item of actionsFor(entry)) {
+    const [name, extra] = Array.isArray(item) ? item : [item];
+    const frag = tpl(name);
+    if (name === "act-review-wait") fill(frag, "a-left", timeLeft(extra));
+    if (name === "act-rate") frag.querySelector(extra === "freelancer" ? ".a-for-client" : ".a-for-freelancer").remove();
+    box.append(frag);
   }
-
-  const deadlineLeft = Number(job.deadline) - now;
-  return el(
-    "article",
-    { class: "card job" },
-    el("div", { class: "head" }, el("h3", { textContent: `#${id} ${job.title}` }), el("span", { class: `badge s${st}`, textContent: t("st")[st] })),
-    el(
-      "div",
-      { class: "meta" },
-      el("span", {}, `${t("client")}: `, el("code", { textContent: who(job.client) })),
-      el("span", {}, `${t("freelancer")}: `, el("code", { textContent: who(job.freelancer) })),
-      el("span", {}, `${t("arbiterRole")}: `, el("code", { textContent: who(job.arbiter) })),
-      el("span", { textContent: `${t("deadlineLeft")}: ${new Date(Number(job.deadline) * 1000).toLocaleDateString()} (${timeLeft(deadlineLeft)})` }),
-      el("span", { textContent: `${t("remaining")}: ${fmt(job.remaining)} / ${fmt(total)} ETH` })
-    ),
-    el("div", { class: "progress" }, el("i", { style: `width:${pct}%` })),
-    list,
-    actions
-  );
+  box.addEventListener("click", (ev) => onAction(ev, id, box));
+  return card;
 }
+
+/** One click handler per card: data-act names the contract function. */
+function onAction(ev, id, box) {
+  const btn = ev.target.closest("[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const input = box.querySelector(".a-input");
+  if (act === "submitMilestone") {
+    const v = input.value.trim();
+    if (v) send(act, id, v);
+  } else if (act === "resolveDispute") {
+    if (input.value === "") return;
+    send(act, id, Math.max(0, Math.min(100, Math.round(Number(input.value)))));
+  } else if (act === "rate") {
+    send(act, id, Number(btn.dataset.score));
+  } else {
+    send(act, id);
+  }
+}
+
+// ---------------------------------------------------------------- profile
 
 function stars(avgTimes100) {
   const full = Math.round(Number(avgTimes100) / 100);
@@ -278,28 +289,36 @@ async function profileStats(addr) {
   return { bal, earned, avg: rep[0], count: rep[1] };
 }
 
-function statBox(k, v) {
-  return el("div", { class: "stat" }, el("div", { class: "k", textContent: k }), el("div", { class: "v" }, v));
+function ratingNode(avg, count) {
+  if (count === 0n) return tpl("tpl-norating");
+  const r = tpl("tpl-rating");
+  fill(r, "r-stars", stars(avg));
+  fill(r, "r-avg", (Number(avg) / 100).toFixed(2));
+  fill(r, "r-count", count.toString());
+  return r;
 }
 
-function ratingNode(avg, count) {
-  return count === 0n
-    ? el("span", { class: "empty", textContent: t("noRating") })
-    : el("span", {}, el("span", { class: "stars", textContent: stars(avg) }), ` ${(Number(avg) / 100).toFixed(2)} (${count} ${t("reviews")})`);
+function profileNode(s, withWithdraw) {
+  const p = tpl("tpl-profile");
+  fill(p, "p-bal", fmt(s.bal));
+  fill(p, "p-earned", fmt(s.earned));
+  p.querySelector(".p-rating").append(ratingNode(s.avg, s.count));
+  const w = p.querySelector(".p-withdraw");
+  if (!withWithdraw) w.closest(".stat").remove();
+  else {
+    w.disabled = s.bal === 0n;
+    w.addEventListener("click", () => send("withdraw"));
+  }
+  return p;
 }
 
 async function renderProfile() {
   const box = $("profileCard");
-  if (!state.account) return box.replaceChildren(el("p", { class: "empty", textContent: t("connectFirst") }));
+  if (!state.account) return box.replaceChildren(emptyState("tpl-msg-connectFirst"));
   try {
-    const s = await profileStats(state.account);
-    box.replaceChildren(
-      statBox(t("balance"), el("span", {}, `${fmt(s.bal)} ETH `, el("button", { class: "small", textContent: t("withdraw"), disabled: s.bal === 0n, onclick: () => send("withdraw") }))),
-      statBox(t("earned"), `${fmt(s.earned)} ETH`),
-      statBox(t("rating"), ratingNode(s.avg, s.count))
-    );
+    box.replaceChildren(profileNode(await profileStats(state.account), true));
   } catch (e) {
-    box.replaceChildren(el("p", { class: "empty", textContent: errMsg(e) }));
+    toast(errMsg(e), "err");
   }
 }
 
@@ -307,21 +326,23 @@ async function lookup() {
   const addr = $("lookupAddr").value.trim();
   const out = $("lookupResult");
   if (!ethers.isAddress(addr) || !state.contract) return out.replaceChildren();
-  const s = await profileStats(addr);
-  out.replaceChildren(el("div", { class: "profile" }, statBox(t("earned"), `${fmt(s.earned)} ETH`), statBox(t("rating"), ratingNode(s.avg, s.count))));
+  const wrap = Object.assign(document.createElement("div"), { className: "profile" });
+  wrap.append(profileNode(await profileStats(addr), false));
+  out.replaceChildren(wrap);
 }
 
 // ---------------------------------------------------------------- create form
 
-function msRow(title = "", amount = "") {
-  const row = el(
-    "div",
-    { class: "msrow" },
-    el("input", { class: "msTitle", required: true, maxLength: 80, placeholder: t("msTitlePh"), value: title }),
-    el("input", { class: "msAmt", type: "number", min: "0.000001", step: "any", required: true, placeholder: "ETH", value: amount, oninput: updateTotal }),
-    el("button", { type: "button", class: "ghost", textContent: "×", onclick: () => { if ($("msRows").children.length > 1) { row.remove(); updateTotal(); } } })
-  );
-  return row;
+function addMsRow() {
+  if ($("msRows").children.length >= 5) return;
+  const row = tpl("tpl-msrow").firstElementChild;
+  row.querySelector(".msAmt").addEventListener("input", updateTotal);
+  row.querySelector(".msDel").addEventListener("click", () => {
+    if ($("msRows").children.length > 1) row.remove();
+    updateTotal();
+  });
+  $("msRows").append(row);
+  updateTotal();
 }
 
 function updateTotal() {
@@ -344,45 +365,48 @@ async function createJob(ev) {
     return toast(errMsg(e), "err");
   }
   const total = amounts.reduce((a, b) => a + b, 0n);
-  // deadline = end of the chosen day (local time)
-  const deadline = Math.floor(new Date($("fDeadline").value + "T23:59:59").getTime() / 1000);
+  const deadline = Math.floor(new Date($("fDeadline").value + "T23:59:59").getTime() / 1000); // end of chosen day
   const ok = await send("createJob", $("fTitle").value.trim(), $("fArbiter").value.trim(), deadline, titles, amounts, { value: total });
   if (ok) {
     ev.target.reset();
-    $("msRows").replaceChildren(msRow());
-    updateTotal();
+    $("msRows").replaceChildren();
+    addMsRow();
     switchTab("mine");
   }
 }
 
-// ---------------------------------------------------------------- tabs & init
+// ---------------------------------------------------------------- tabs, theme, init
 
 function switchTab(name) {
-  state.tab = name;
   document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b.dataset.tab === name));
   document.querySelectorAll(".panel").forEach((p) => (p.hidden = p.id !== `tab-${name}`));
 }
 
+function setTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("geree.theme", theme);
+}
+
 function init() {
+  setTheme(localStorage.getItem("geree.theme") || "dark");
   applyI18n();
   $("netChip").textContent = CONFIG.network.chainName;
   document.querySelectorAll(".tab").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
   $("connectBtn").addEventListener("click", connect);
   $("refreshBtn").addEventListener("click", loadJobs);
+  $("searchBox").addEventListener("input", render);
+  $("sortSel").addEventListener("change", render);
+  $("themeBtn").addEventListener("click", () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
   $("langBtn").addEventListener("click", () => {
-    LANG = LANG === "mn" ? "en" : "mn";
-    localStorage.setItem("geree.lang", LANG);
+    toggleLang();
     toast("");
-    render();
-    document.querySelectorAll(".msTitle").forEach((i) => (i.placeholder = t("msTitlePh")));
+    render(); // re-render so runtime strings (time left, "you") switch too
   });
-  $("addMsBtn").addEventListener("click", () => { $("msRows").append(msRow()); updateTotal(); });
+  $("addMsBtn").addEventListener("click", addMsRow);
   $("createForm").addEventListener("submit", createJob);
   $("lookupBtn").addEventListener("click", lookup);
-  $("msRows").append(msRow());
-  const minDate = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  $("fDeadline").min = minDate;
-  updateTotal();
+  $("fDeadline").min = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  addMsRow();
 
   if (window.ethereum) {
     window.ethereum.on?.("accountsChanged", () => location.reload());
@@ -391,7 +415,7 @@ function init() {
 
   state.readProvider = new ethers.JsonRpcProvider(CONFIG.network.rpcUrls[0]);
   makeContract();
-  if (!ADDRESS) toast(t("noContract"), "err");
+  for (const id of ["openList", "mineList"]) $(id).replaceChildren(emptyState("tpl-msg-loading"));
   loadJobs();
 }
 

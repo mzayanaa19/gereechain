@@ -73,13 +73,21 @@ contract GereeChain {
     // Errors
     // ------------------------------------------------------------------
 
+    /// Job id does not exist.
     error NotFound();
+    /// Caller has the wrong role for this action.
     error NotAllowed();
+    /// Job or milestone is not in the state this action needs.
     error BadState();
+    /// An argument is out of range or inconsistent.
     error BadInput();
+    /// A timer (review period or deadline) has not run out yet.
     error TooEarly();
+    /// The job deadline has already passed.
     error Expired();
+    /// Sending ETH to the caller failed.
     error TransferFailed();
+    /// Re-entrant call to withdraw.
     error Reentrancy();
 
     // ------------------------------------------------------------------
@@ -107,6 +115,9 @@ contract GereeChain {
     // Client actions
     // ------------------------------------------------------------------
 
+    /// @notice Post a new job and lock its full budget in escrow.
+    /// @dev    Milestones are stored in order and delivered one at a time.
+    ///         The arbiter cannot be the client and cannot take the job later.
     /// @param title     short job description
     /// @param arbiter   neutral third party who settles disputes
     /// @param deadline  unix time by which each milestone must be submitted
@@ -119,6 +130,7 @@ contract GereeChain {
         string[] calldata titles,
         uint256[] calldata amounts
     ) external payable returns (uint256 id) {
+        // ---- validate input ----
         uint256 n = titles.length;
         if (bytes(title).length == 0) revert BadInput();
         if (n == 0 || n > MAX_MILESTONES || n != amounts.length) revert BadInput();
@@ -132,6 +144,7 @@ contract GereeChain {
         }
         if (sum != msg.value) revert BadInput();
 
+        // ---- store the job ----
         id = ++jobCount;
         Job storage j = _jobs[id];
         j.client = msg.sender;
@@ -148,7 +161,8 @@ contract GereeChain {
         emit JobCreated(id, msg.sender, arbiter, sum);
     }
 
-    /// Cancel a job nobody has taken yet. All ETH returns to the client.
+    /// @notice Cancel a job nobody has taken yet. All ETH returns to the client.
+    /// @param id job id
     function cancelJob(uint256 id) external exists(id) inState(id, JobState.Open) {
         Job storage j = _jobs[id];
         if (msg.sender != j.client) revert NotAllowed();
@@ -157,7 +171,9 @@ contract GereeChain {
         emit JobCancelled(id);
     }
 
-    /// Approve the current milestone and pay the freelancer for it.
+    /// @notice Approve the current milestone and pay the freelancer for it.
+    /// @dev    Moves the job to the next milestone, or closes it after the last one.
+    /// @param id job id
     function approveMilestone(uint256 id) external exists(id) inState(id, JobState.Active) {
         Job storage j = _jobs[id];
         if (msg.sender != j.client) revert NotAllowed();
@@ -165,8 +181,10 @@ contract GereeChain {
         _payCurrent(id, false);
     }
 
-    /// If the deadline passed and the current milestone was never submitted,
-    /// the client takes back everything that is still locked.
+    /// @notice If the deadline passed and the current milestone was never submitted,
+    ///         the client takes back everything that is still locked.
+    /// @dev    Milestones already paid stay paid; only the remaining ones are refunded.
+    /// @param id job id
     function refundAfterDeadline(uint256 id) external exists(id) inState(id, JobState.Active) {
         Job storage j = _jobs[id];
         if (msg.sender != j.client) revert NotAllowed();
@@ -180,6 +198,9 @@ contract GereeChain {
     // Freelancer actions
     // ------------------------------------------------------------------
 
+    /// @notice Take an open job and become its freelancer.
+    /// @dev    Not allowed for the client, the arbiter, or after the deadline.
+    /// @param id job id
     function takeJob(uint256 id) external exists(id) inState(id, JobState.Open) {
         Job storage j = _jobs[id];
         if (msg.sender == j.client || msg.sender == j.arbiter) revert NotAllowed();
@@ -189,6 +210,10 @@ contract GereeChain {
         emit JobTaken(id, msg.sender);
     }
 
+    /// @notice Hand in the current milestone with a link to the delivered work.
+    /// @dev    Starts the REVIEW_PERIOD timer for the client.
+    /// @param id    job id
+    /// @param proof link to the work (URL, IPFS hash, repository, ...)
     function submitMilestone(uint256 id, string calldata proof)
         external exists(id) inState(id, JobState.Active)
     {
@@ -204,7 +229,9 @@ contract GereeChain {
         emit MilestoneSubmitted(id, j.current, proof);
     }
 
-    /// The client did not react within REVIEW_PERIOD: the freelancer pays themselves.
+    /// @notice The client did not react within REVIEW_PERIOD: the freelancer pays themselves.
+    /// @dev    Protects freelancers from clients who simply stop responding.
+    /// @param id job id
     function claimAfterReview(uint256 id) external exists(id) inState(id, JobState.Active) {
         Job storage j = _jobs[id];
         if (msg.sender != j.freelancer) revert NotAllowed();
@@ -218,6 +245,9 @@ contract GereeChain {
     // Disputes
     // ------------------------------------------------------------------
 
+    /// @notice Freeze an active job and hand the decision to the arbiter.
+    /// @dev    Either the client or the freelancer may call this.
+    /// @param id job id
     function openDispute(uint256 id) external exists(id) inState(id, JobState.Active) {
         Job storage j = _jobs[id];
         if (msg.sender != j.client && msg.sender != j.freelancer) revert NotAllowed();
@@ -225,7 +255,9 @@ contract GereeChain {
         emit DisputeOpened(id, msg.sender);
     }
 
-    /// The arbiter splits all ETH still locked in the job.
+    /// @notice The arbiter splits all ETH still locked in the job.
+    /// @dev    Rounding favours the client by at most 1 wei.
+    /// @param id job id
     /// @param freelancerPercent 0-100; the rest goes back to the client
     function resolveDispute(uint256 id, uint8 freelancerPercent)
         external exists(id) inState(id, JobState.Disputed)
@@ -257,7 +289,9 @@ contract GereeChain {
     // Reputation
     // ------------------------------------------------------------------
 
-    /// After a job is closed, client and freelancer may rate each other once (1-5).
+    /// @notice After a job is closed, client and freelancer may rate each other once (1-5).
+    /// @param id    job id
+    /// @param score 1 (worst) to 5 (best)
     function rate(uint256 id, uint8 score) external exists(id) inState(id, JobState.Closed) {
         if (score < 1 || score > 5) revert BadInput();
         Job storage j = _jobs[id];
@@ -276,6 +310,8 @@ contract GereeChain {
     // Withdraw
     // ------------------------------------------------------------------
 
+    /// @notice Send the caller's whole balance (payments and refunds) to their wallet.
+    /// @dev    Balance is zeroed before the transfer and the function is nonReentrant.
     function withdraw() external nonReentrant {
         uint256 amount = balances[msg.sender];
         if (amount == 0) revert BadState();
@@ -289,15 +325,22 @@ contract GereeChain {
     // Views
     // ------------------------------------------------------------------
 
+    /// @notice Read one job.
+    /// @param id job id
     function getJob(uint256 id) external view exists(id) returns (Job memory) {
         return _jobs[id];
     }
 
+    /// @notice Read all milestones of one job, in delivery order.
+    /// @param id job id
     function getMilestones(uint256 id) external view exists(id) returns (Milestone[] memory) {
         return _milestones[id];
     }
 
+    /// @notice Average rating received by an address.
+    /// @param who address to look up
     /// @return avgTimes100 average rating multiplied by 100 (e.g. 467 = 4.67)
+    /// @return count       number of ratings received
     function reputation(address who) external view returns (uint256 avgTimes100, uint256 count) {
         count = ratingCount[who];
         avgTimes100 = count == 0 ? 0 : (ratingSum[who] * 100) / count;
@@ -307,6 +350,8 @@ contract GereeChain {
     // Internal
     // ------------------------------------------------------------------
 
+    /// @dev Credit the current milestone to the freelancer and advance the job.
+    /// @param auto_ true when paid through claimAfterReview instead of approval
     function _payCurrent(uint256 id, bool auto_) private {
         Job storage j = _jobs[id];
         uint8 idx = j.current;
@@ -326,6 +371,7 @@ contract GereeChain {
         emit MilestonePaid(id, idx, amount, auto_);
     }
 
+    /// @dev Mark milestones from `from` onward as refunded and credit the client.
     function _refundRest(uint256 id, uint8 from) private {
         Job storage j = _jobs[id];
         Milestone[] storage ms = _milestones[id];

@@ -22,7 +22,7 @@ describe("GereeChain", function () {
     const deadline = (await time.latest()) + 30 * DAY;
     await f.c
       .connect(f.client)
-      .createJob("Лого + вэб сайт", f.arbiter.address, deadline, ["Лого", "Вэб"], [eth("1"), eth("2")], {
+      .createJob("Logo + website", f.arbiter.address, deadline, ["Logo", "Website"], [eth("1"), eth("2")], {
         value: eth("3"),
       });
     return { ...f, id: 1n, deadline };
@@ -213,6 +213,41 @@ describe("GereeChain", function () {
 
       const { c: c2, client: cl2, id: id2 } = await activeJob();
       await expect(c2.connect(cl2).rate(id2, 5)).to.be.revertedWithCustomError(c2, "BadState");
+    });
+  });
+
+  describe("edge cases", function () {
+    it("emits JobCreated with the total amount", async function () {
+      const { c, client, arbiter } = await loadFixture(deploy);
+      const dl = (await time.latest()) + DAY;
+      await expect(c.connect(client).createJob("x", arbiter.address, dl, ["a", "b"], [eth("1"), eth("0.5")], { value: eth("1.5") }))
+        .to.emit(c, "JobCreated")
+        .withArgs(1n, client.address, arbiter.address, eth("1.5"));
+    });
+
+    it("nobody can take a job after its deadline", async function () {
+      const { c, freelancer, id } = await loadFixture(withJob);
+      await time.increase(31 * DAY);
+      await expect(c.connect(freelancer).takeJob(id)).to.be.revertedWithCustomError(c, "Expired");
+    });
+
+    it("an auto-claim on the last milestone closes the job", async function () {
+      const { c, client, freelancer, id } = await loadFixture(activeJob);
+      await c.connect(freelancer).submitMilestone(id, "a");
+      await c.connect(client).approveMilestone(id);
+      await c.connect(freelancer).submitMilestone(id, "b");
+      await time.increase(7 * DAY);
+      await c.connect(freelancer).claimAfterReview(id);
+      expect((await c.getJob(id)).state).to.equal(J.Closed);
+      expect(await c.totalEarned(freelancer.address)).to.equal(eth("3"));
+    });
+
+    it("dispute rulings of 0% and 100% send everything to one side", async function () {
+      const { c, client, freelancer, arbiter, id } = await loadFixture(activeJob);
+      await c.connect(freelancer).openDispute(id);
+      await c.connect(arbiter).resolveDispute(id, 0);
+      expect(await c.balances(client.address)).to.equal(eth("3"));
+      expect(await c.balances(freelancer.address)).to.equal(0n);
     });
   });
 

@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How GereeChain works: milestones, review window, deadlines, disputes and ratings.">
+<title>How GereeChain works</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23f5b942%22%3E◆%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script>document.documentElement.dataset.theme = localStorage.getItem("geree.theme") || "dark";</script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="./"><span class="logo">◆</span> Geree<b>Chain</b></a>
+  <div class="top-right">
+    <a class="toplink" href="deploy.html">Deploy</a>
+    <a class="toplink" href="./">← Back to the app</a>
+  </div>
+</header>
+
+<main class="wrap narrow guide">
+  <h1>How GereeChain works</h1>
+  <p>
+    GereeChain is an escrow for freelance work. The client's ETH is locked in a smart contract,
+    the work is split into milestones, and every milestone is paid as soon as it is accepted.
+    Clear rules for silence, missed deadlines and disagreements are written into the contract,
+    so neither side has to trust the other — only the code.
+  </p>
+
+  <ul class="toc">
+    <li><a href="#roles">Roles</a></li>
+    <li><a href="#flow">Step by step</a></li>
+    <li><a href="#states">Job states</a></li>
+    <li><a href="#timers">Timers</a></li>
+    <li><a href="#disputes">Disputes</a></li>
+    <li><a href="#ratings">Ratings</a></li>
+    <li><a href="#functions">Contract functions</a></li>
+    <li><a href="#faq">FAQ</a></li>
+  </ul>
+
+  <!-- ------------------------------------------------------------ roles -->
+  <section id="roles">
+    <h2>Three roles</h2>
+    <div class="roles">
+      <article class="card role client">
+        <h3>Client</h3>
+        <ul>
+          <li>Posts the job and locks the full budget.</li>
+          <li>Splits the work into 1–5 milestones.</li>
+          <li>Chooses a deadline and an arbiter.</li>
+          <li>Approves each delivered milestone.</li>
+        </ul>
+      </article>
+      <article class="card role freelancer">
+        <h3>Freelancer</h3>
+        <ul>
+          <li>Takes an open job.</li>
+          <li>Delivers milestones one at a time with a link to the work.</li>
+          <li>Gets paid on approval, or automatically after 7 days.</li>
+          <li>Withdraws earnings at any time.</li>
+        </ul>
+      </article>
+      <article class="card role arbiter">
+        <h3>Arbiter</h3>
+        <ul>
+          <li>A neutral person both sides trust.</li>
+          <li>Only acts if someone opens a dispute.</li>
+          <li>Splits the remaining funds by percentage.</li>
+          <li>Cannot take the job or touch funds otherwise.</li>
+        </ul>
+      </article>
+    </div>
+  </section>
+
+  <!-- ------------------------------------------------------------- flow -->
+  <section id="flow">
+    <h2>Step by step</h2>
+    <ol class="timeline">
+      <li>
+        <h3>The client posts a job</h3>
+        <p>Title, arbiter address, deadline and milestones are sent with the full payment in one
+          transaction: <code>createJob</code>. The ETH now sits in the contract, not with either person.</p>
+      </li>
+      <li>
+        <h3>A freelancer takes it</h3>
+        <p>Anyone except the client and the arbiter can call <code>takeJob</code>. Until then the client
+          may still cancel and get everything back with <code>cancelJob</code>.</p>
+      </li>
+      <li>
+        <h3>The freelancer submits a milestone</h3>
+        <p>Milestones are delivered in order. <code>submitMilestone</code> stores a link to the work
+          (a file, a repository, a design board) and starts the 7-day review window.</p>
+      </li>
+      <li>
+        <h3>The client approves</h3>
+        <p><code>approveMilestone</code> credits that milestone's amount to the freelancer and moves
+          the job to the next milestone. After the last one the job is closed.</p>
+      </li>
+      <li>
+        <h3>Or the review window runs out</h3>
+        <p>If the client does nothing for 7 days, the freelancer can call <code>claimAfterReview</code>
+          and the milestone is paid anyway. Silence is never a way to avoid paying.</p>
+      </li>
+      <li>
+        <h3>Both sides rate each other</h3>
+        <p>Once the job is closed, client and freelancer can each leave one 1–5 star rating with
+          <code>rate</code>. The averages are public on every profile.</p>
+      </li>
+      <li>
+        <h3>Withdraw</h3>
+        <p>Payments and refunds go to an internal balance first. Each person moves their balance to
+          their wallet with <code>withdraw</code> whenever they like.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ----------------------------------------------------------- states -->
+  <section id="states">
+    <h2>Job states</h2>
+    <p>Every job is always in exactly one of five states. The contract rejects any action that does
+      not fit the current state.</p>
+    <div class="states">
+      <span class="badge s0">Open</span><span class="arrow">→</span>
+      <span class="badge s1">Active</span><span class="arrow">→</span>
+      <span class="badge s3">Closed</span>
+    </div>
+    <div class="states">
+      <span class="badge s1">Active</span><span class="arrow">→</span>
+      <span class="badge s2">Disputed</span><span class="arrow">→</span>
+      <span class="badge s3">Closed</span>
+    </div>
+    <div class="states">
+      <span class="badge s0">Open</span><span class="arrow">→</span>
+      <span class="badge s4">Cancelled</span>
+    </div>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead><tr><th>State</th><th>Meaning</th><th>Who can act</th></tr></thead>
+        <tbody>
+          <tr><td><span class="badge s0">Open</span></td><td>Funded, waiting for a freelancer.</td><td>Freelancers take it; the client can cancel.</td></tr>
+          <tr><td><span class="badge s1">Active</span></td><td>Work in progress, one milestone at a time.</td><td>Freelancer submits; client approves; either opens a dispute.</td></tr>
+          <tr><td><span class="badge s2">Disputed</span></td><td>Frozen until the arbiter decides.</td><td>Only the arbiter.</td></tr>
+          <tr><td><span class="badge s3">Closed</span></td><td>All funds are paid out or refunded.</td><td>Client and freelancer can rate.</td></tr>
+          <tr><td><span class="badge s4">Cancelled</span></td><td>Cancelled before anyone took it.</td><td>Nobody; the client withdraws the refund.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ----------------------------------------------------------- timers -->
+  <section id="timers">
+    <h2>Timers that protect both sides</h2>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead><tr><th>Situation</th><th>What happens</th><th>Protects</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Work submitted, client silent for 7 days</td>
+            <td>Freelancer calls <code>claimAfterReview</code> and is paid for that milestone.</td>
+            <td>Freelancer</td>
+          </tr>
+          <tr>
+            <td>Deadline passed, current milestone never submitted</td>
+            <td>Client calls <code>refundAfterDeadline</code> and gets back everything still locked.</td>
+            <td>Client</td>
+          </tr>
+          <tr>
+            <td>Deadline passed, job still open</td>
+            <td>Nobody can take it any more; the client cancels and is refunded.</td>
+            <td>Client</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="callout">
+      <p>Milestones that were already paid stay paid. Timers only ever affect the money that is
+        still locked in the job.</p>
+    </div>
+  </section>
+
+  <!-- --------------------------------------------------------- disputes -->
+  <section id="disputes">
+    <h2>Disputes</h2>
+    <p>
+      While a job is active, either the client or the freelancer can call <code>openDispute</code>.
+      The job is frozen: no approvals, claims or refunds are possible. The arbiter chosen when the job
+      was created reviews the situation and calls <code>resolveDispute</code> with a percentage from
+      0 to 100. That share of the remaining funds goes to the freelancer and the rest returns to the client.
+    </p>
+    <div class="callout">
+      <p><b>Example:</b> 2 ETH is still locked and the arbiter decides 60%. The freelancer is credited
+        1.2 ETH and the client 0.8 ETH. The job is closed.</p>
+    </div>
+    <div class="callout warn">
+      <p>Pick an arbiter you both trust before the work starts. The arbiter cannot be changed later
+        and has the final word on a dispute.</p>
+    </div>
+  </section>
+
+  <!-- ---------------------------------------------------------- ratings -->
+  <section id="ratings">
+    <h2>Ratings and reputation</h2>
+    <p>
+      After a job is closed, the client rates the freelancer and the freelancer rates the client,
+      once each, from 1 to 5 stars. The contract keeps the running total and count for every address,
+      so the average shown on a profile cannot be edited or deleted by anyone. Use the
+      <a href="./">profile tab</a> to look up any address before working with it.
+    </p>
+  </section>
+
+  <!-- -------------------------------------------------------- functions -->
+  <section id="functions">
+    <h2>Contract functions</h2>
+    <div class="table-wrap">
+      <table class="compare">
+        <thead><tr><th>Function</th><th>Caller</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td><code>createJob</code></td><td>Client</td><td>Any time; sends the total ETH.</td></tr>
+          <tr><td><code>cancelJob</code></td><td>Client</td><td>Job is Open.</td></tr>
+          <tr><td><code>takeJob</code></td><td>Freelancer</td><td>Job is Open and before the deadline.</td></tr>
+          <tr><td><code>submitMilestone</code></td><td>Freelancer</td><td>Active, current milestone pending, before the deadline.</td></tr>
+          <tr><td><code>approveMilestone</code></td><td>Client</td><td>Current milestone submitted.</td></tr>
+          <tr><td><code>claimAfterReview</code></td><td>Freelancer</td><td>7 days after a submission.</td></tr>
+          <tr><td><code>refundAfterDeadline</code></td><td>Client</td><td>Deadline passed, nothing submitted.</td></tr>
+          <tr><td><code>openDispute</code></td><td>Client or freelancer</td><td>Job is Active.</td></tr>
+          <tr><td><code>resolveDispute</code></td><td>Arbiter</td><td>Job is Disputed.</td></tr>
+          <tr><td><code>rate</code></td><td>Client or freelancer</td><td>Job is Closed, once per person.</td></tr>
+          <tr><td><code>withdraw</code></td><td>Anyone with a balance</td><td>Any time.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- -------------------------------------------------------------- faq -->
+  <section id="faq" class="card faq">
+    <h2>FAQ</h2>
+    <details>
+      <summary>Is this real money?</summary>
+      <p>No. The app is meant for the Sepolia test network, where ETH has no value. The contract has
+        not been audited, so do not deploy it on mainnet.</p>
+    </details>
+    <details>
+      <summary>Why do I have to withdraw instead of being paid directly?</summary>
+      <p>Crediting a balance first and letting each person withdraw (the "pull payment" pattern) means
+        a failing transfer to one person can never block the job for the other.</p>
+    </details>
+    <details>
+      <summary>Can the client get money back after approving a milestone?</summary>
+      <p>No. Approval is final for that milestone. Open a dispute before approving if something is wrong.</p>
+    </details>
+    <details>
+      <summary>Can I change milestones after posting?</summary>
+      <p>No. Cancel the job while it is still open and post a new one with the right milestones.</p>
+    </details>
+    <details>
+      <summary>Where is the work itself stored?</summary>
+      <p>Only a link is stored on-chain. Host the files anywhere (a drive, a repository, a portfolio)
+        and submit the link with the milestone.</p>
+    </details>
+  </section>
+
+  <section class="card cta">
+    <h2>Ready to try it?</h2>
+    <p>Connect MetaMask on Sepolia and post your first milestone contract.</p>
+    <a class="btn" href="./">Open the app</a>
+  </section>
+</main>
+
+<footer class="foot">Educational project. Use on testnets only. · <a href="deploy.html">deploy.html</a></footer>
+</body>
+</html>

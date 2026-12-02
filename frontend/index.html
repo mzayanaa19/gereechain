@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GereeChain — үе шаттай фриланс гэрээ</title>
+<meta name="description" content="GereeChain — milestone-based freelance escrow with an arbiter, deadlines and on-chain reputation.">
+<title>GereeChain — milestone escrow for freelancers</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22 fill=%22%23f5b942%22%3E◆%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 <script src="vendor/ethers.umd.min.js"></script>
@@ -13,74 +14,331 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo">◆</span> Geree<b>Chain</b></div>
+  <a class="brand" href="./"><span class="logo">◆</span> Geree<b>Chain</b></a>
   <div class="top-right">
-    <button class="ghost small" id="langBtn">EN</button>
+    <a class="toplink" href="how.html"><span lang="mn">Хэрхэн ажилладаг вэ?</span><span lang="en">How it works</span></a>
+    <button class="ghost small" id="themeBtn" title="Theme" aria-label="Toggle theme">◐</button>
+    <button class="ghost small" id="langBtn"><span lang="mn">EN</span><span lang="en">MN</span></button>
     <span class="chip" id="netChip">Sepolia</span>
-    <button id="connectBtn" data-i18n="connect">Хэтэвч холбох</button>
+    <button id="connectBtn"><span lang="mn">Хэтэвч холбох</span><span lang="en">Connect wallet</span></button>
   </div>
 </header>
 
 <main class="wrap">
-  <p class="tagline" data-i18n="tagline"></p>
+  <section class="hero">
+    <h1>
+      <span lang="mn">Итгэлцлийг код баталгаажуулна.</span>
+      <span lang="en">Trust, enforced by code.</span>
+    </h1>
+    <p class="tagline">
+      <span lang="mn">Үе шаттай төлбөр, арбитр, хугацааны хамгаалалттай фриланс гэрээ — блокчэйн дээр.</span>
+      <span lang="en">Freelance contracts with milestone payments, an arbiter and deadline protection — on-chain.</span>
+    </p>
+    <ul class="hero-points">
+      <li><b>1–5</b> <span lang="mn">үе шат</span><span lang="en">milestones</span></li>
+      <li><b>7</b> <span lang="mn">хоногийн хяналтын хугацаа</span><span lang="en">day review window</span></li>
+      <li><b>⚖</b> <span lang="mn">арбитрын шийдвэр</span><span lang="en">arbiter rulings</span></li>
+      <li><b>★</b> <span lang="mn">хоёр талын үнэлгээ</span><span lang="en">two-way ratings</span></li>
+    </ul>
+  </section>
+
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="open" data-i18n="tabOpen"></button>
-    <button class="tab" data-tab="mine" data-i18n="tabMine"></button>
-    <button class="tab" data-tab="create" data-i18n="tabCreate"></button>
-    <button class="tab" data-tab="profile" data-i18n="tabProfile"></button>
-    <button class="ghost small refresh" id="refreshBtn" data-i18n="refresh"></button>
+    <button class="tab active" data-tab="open" role="tab"><span lang="mn">Нээлттэй ажлууд</span><span lang="en">Open jobs</span></button>
+    <button class="tab" data-tab="mine" role="tab"><span lang="mn">Миний ажлууд</span><span lang="en">My jobs</span></button>
+    <button class="tab" data-tab="create" role="tab"><span lang="mn">Ажил нийтлэх</span><span lang="en">Post a job</span></button>
+    <button class="tab" data-tab="profile" role="tab"><span lang="mn">Профайл</span><span lang="en">Profile</span></button>
+    <button class="ghost small refresh" id="refreshBtn"><span lang="mn">↻ Шинэчлэх</span><span lang="en">↻ Refresh</span></button>
   </nav>
 
-  <!-- Open jobs -->
-  <section class="panel" id="tab-open">
+  <!-- ============================ Open jobs ============================ -->
+  <section class="panel" id="tab-open" role="tabpanel">
+    <div class="filters">
+      <label class="search">
+        <span class="sr-only"><span lang="mn">Хайх</span><span lang="en">Search</span></span>
+        <input id="searchBox" type="search" data-i18n-ph="searchPh">
+      </label>
+      <label class="sort">
+        <span lang="mn">Эрэмбэ:</span><span lang="en">Sort:</span>
+        <select id="sortSel">
+          <option value="new">↓ #</option>
+          <option value="amount">↓ ETH</option>
+          <option value="deadline">⏱</option>
+        </select>
+      </label>
+    </div>
     <div class="grid" id="openList"></div>
   </section>
 
-  <!-- My jobs -->
-  <section class="panel" id="tab-mine" hidden>
+  <!-- ============================ My jobs ============================ -->
+  <section class="panel" id="tab-mine" role="tabpanel" hidden>
+    <div class="legend">
+      <span class="badge s0"><span lang="mn">Нээлттэй</span><span lang="en">Open</span></span>
+      <span class="badge s1"><span lang="mn">Явцад</span><span lang="en">Active</span></span>
+      <span class="badge s2"><span lang="mn">Маргаантай</span><span lang="en">Disputed</span></span>
+      <span class="badge s3"><span lang="mn">Хаагдсан</span><span lang="en">Closed</span></span>
+      <span class="badge s4"><span lang="mn">Цуцлагдсан</span><span lang="en">Cancelled</span></span>
+    </div>
     <div class="grid" id="mineList"></div>
   </section>
 
-  <!-- Create -->
-  <section class="panel" id="tab-create" hidden>
-    <form class="card form" id="createForm">
-      <label><span data-i18n="jobTitle"></span>
-        <input id="fTitle" required maxlength="120" data-i18n-ph="jobTitlePh">
-      </label>
-      <div class="two">
-        <label><span data-i18n="arbiter"></span>
-          <input id="fArbiter" required placeholder="0x…" pattern="^0x[a-fA-F0-9]{40}$">
-          <small data-i18n="arbiterHint"></small>
+  <!-- ============================ Create ============================ -->
+  <section class="panel" id="tab-create" role="tabpanel" hidden>
+    <div class="create-layout">
+      <form class="card form" id="createForm">
+        <h2><span lang="mn">Шинэ гэрээ</span><span lang="en">New contract</span></h2>
+        <label>
+          <span><span lang="mn">Ажлын нэр</span><span lang="en">Job title</span></span>
+          <input id="fTitle" required maxlength="120" data-i18n-ph="jobTitlePh">
         </label>
-        <label><span data-i18n="deadline"></span>
-          <input id="fDeadline" type="date" required>
-        </label>
-      </div>
-      <fieldset>
-        <legend data-i18n="milestones"></legend>
-        <div id="msRows"></div>
-        <button type="button" class="ghost small" id="addMsBtn" data-i18n="addMs"></button>
-      </fieldset>
-      <div class="total"><span data-i18n="total"></span>: <b id="fTotal">0</b> ETH</div>
-      <button type="submit" data-i18n="createBtn"></button>
-    </form>
+        <div class="two">
+          <label>
+            <span><span lang="mn">Арбитрын хаяг</span><span lang="en">Arbiter address</span></span>
+            <input id="fArbiter" required placeholder="0x…" pattern="^0x[a-fA-F0-9]{40}$">
+            <small>
+              <span lang="mn">Маргаан гарвал шийдвэрлэх, хоёр талын итгэдэг гуравдагч этгээд.</span>
+              <span lang="en">A third party both sides trust to settle disputes.</span>
+            </small>
+          </label>
+          <label>
+            <span><span lang="mn">Эцсийн хугацаа</span><span lang="en">Deadline</span></span>
+            <input id="fDeadline" type="date" required>
+            <small>
+              <span lang="mn">Фрилансер үе шат бүрийг энэ өдрөөс өмнө илгээх ёстой.</span>
+              <span lang="en">The freelancer must submit every milestone before this date.</span>
+            </small>
+          </label>
+        </div>
+        <fieldset>
+          <legend><span lang="mn">Үе шатууд (1–5)</span><span lang="en">Milestones (1–5)</span></legend>
+          <div class="msrow msrow-head" aria-hidden="true">
+            <span><span lang="mn">Нэр</span><span lang="en">Title</span></span>
+            <span>ETH</span>
+            <span></span>
+          </div>
+          <div id="msRows"></div>
+          <button type="button" class="ghost small" id="addMsBtn"><span lang="mn">+ Үе шат нэмэх</span><span lang="en">+ Add milestone</span></button>
+        </fieldset>
+        <div class="total">
+          <span lang="mn">Нийт түгжих дүн</span><span lang="en">Total to lock</span>: <b id="fTotal">0</b> ETH
+        </div>
+        <button type="submit"><span lang="mn">Ажил үүсгэж ETH түгжих</span><span lang="en">Create job and lock ETH</span></button>
+      </form>
+
+      <aside class="card tips">
+        <h3><span lang="mn">Зөвлөмж</span><span lang="en">Tips</span></h3>
+        <ol>
+          <li>
+            <span lang="mn">Ажлыг жижиг, шалгахад хялбар үе шатуудад хуваа. Жишээ нь: ноорог → эцсийн хувилбар → засвар.</span>
+            <span lang="en">Split the work into small, easy-to-check milestones, e.g. draft → final → revisions.</span>
+          </li>
+          <li>
+            <span lang="mn">Арбитр нь та болон фрилансерын аль алинаас нь хараат бус байх ёстой.</span>
+            <span lang="en">The arbiter should be independent from both you and the freelancer.</span>
+          </li>
+          <li>
+            <span lang="mn">Илгээгдсэн ажлыг 7 хоногийн дотор шалгаарай. Үгүй бол төлбөр автоматаар фрилансерт олгогдоно.</span>
+            <span lang="en">Review submitted work within 7 days, otherwise the payment is released to the freelancer.</span>
+          </li>
+          <li>
+            <span lang="mn">Нийт дүн нэг гүйлгээгээр контрактад түгжигдэнэ. Хэн ч авч амжаагүй бол цуцалж буцаан авч болно.</span>
+            <span lang="en">The total is locked in one transaction. You can cancel and get it back until someone takes the job.</span>
+          </li>
+        </ol>
+        <a href="how.html"><span lang="mn">Дэлгэрэнгүй заавар →</span><span lang="en">Full guide →</span></a>
+      </aside>
+    </div>
   </section>
 
-  <!-- Profile -->
-  <section class="panel" id="tab-profile" hidden>
+  <!-- ============================ Profile ============================ -->
+  <section class="panel" id="tab-profile" role="tabpanel" hidden>
     <div class="card profile" id="profileCard"></div>
     <div class="card form">
-      <label><span data-i18n="lookup"></span>
-        <div class="inline"><input id="lookupAddr" placeholder="0x…"><button class="ghost" id="lookupBtn" data-i18n="lookupBtn"></button></div>
+      <label>
+        <span><span lang="mn">Өөр хаягийн профайл харах</span><span lang="en">Look up another address</span></span>
+        <div class="inline">
+          <input id="lookupAddr" placeholder="0x…">
+          <button class="ghost" id="lookupBtn"><span lang="mn">Харах</span><span lang="en">View</span></button>
+        </div>
       </label>
       <div id="lookupResult"></div>
     </div>
   </section>
 </main>
 
-<footer class="foot"><span data-i18n="footer"></span> · <a href="deploy.html">deploy.html</a> · <span id="contractLink"></span></footer>
+<footer class="foot">
+  <span lang="mn">Сургалтын зорилготой төсөл. Зөвхөн тестнет дээр ашиглана уу.</span>
+  <span lang="en">Educational project. Use on testnets only.</span>
+  · <a href="how.html"><span lang="mn">Заавар</span><span lang="en">Guide</span></a>
+  · <a href="deploy.html">deploy.html</a>
+  · <span id="contractLink"></span>
+</footer>
+
+<!-- =====================================================================
+     Templates. app.js clones these and fills in the on-chain data, so all
+     markup and static text lives here instead of being built in JavaScript.
+     Every text has a Mongolian and an English span; CSS shows one of them.
+     ===================================================================== -->
+
+<template id="tpl-empty">
+  <div class="empty-state">
+    <div class="empty-icon">◇</div>
+    <p class="empty-text"></p>
+  </div>
+</template>
+
+<template id="tpl-msg-noContract">
+  <span lang="mn">Контрактын хаяг тохируулаагүй байна. Эхлээд <a href="deploy.html">deploy.html</a>-ээр контрактаа байршуулна уу.</span>
+  <span lang="en">No contract address configured. Deploy the contract with <a href="deploy.html">deploy.html</a> first.</span>
+</template>
+<template id="tpl-msg-connectFirst">
+  <span lang="mn">Үйлдэл хийхийн тулд MetaMask хэтэвчээ холбоно уу.</span>
+  <span lang="en">Connect your MetaMask wallet to take actions.</span>
+</template>
+<template id="tpl-msg-noOpen">
+  <span lang="mn">Одоогоор нээлттэй ажил алга. "Ажил нийтлэх" табаас эхнийхийг үүсгээрэй.</span>
+  <span lang="en">No open jobs right now. Create the first one from the "Post a job" tab.</span>
+</template>
+<template id="tpl-msg-noMine">
+  <span lang="mn">Танд холбоотой ажил алга.</span>
+  <span lang="en">You have no jobs yet.</span>
+</template>
+<template id="tpl-msg-loading">
+  <span lang="mn">Ачаалж байна…</span>
+  <span lang="en">Loading…</span>
+</template>
+
+<!-- One job card -->
+<template id="tpl-job">
+  <article class="card job">
+    <div class="head">
+      <h3><span class="j-id"></span> <span class="j-title"></span></h3>
+      <span class="badge j-state">
+        <span class="st st0"><span lang="mn">Нээлттэй</span><span lang="en">Open</span></span>
+        <span class="st st1"><span lang="mn">Явцад</span><span lang="en">Active</span></span>
+        <span class="st st2"><span lang="mn">Маргаантай</span><span lang="en">Disputed</span></span>
+        <span class="st st3"><span lang="mn">Хаагдсан</span><span lang="en">Closed</span></span>
+        <span class="st st4"><span lang="mn">Цуцлагдсан</span><span lang="en">Cancelled</span></span>
+      </span>
+    </div>
+    <dl class="meta">
+      <div><dt><span lang="mn">Захиалагч</span><span lang="en">Client</span></dt><dd><code class="j-client"></code></dd></div>
+      <div><dt><span lang="mn">Фрилансер</span><span lang="en">Freelancer</span></dt><dd><code class="j-freelancer"></code></dd></div>
+      <div><dt><span lang="mn">Арбитр</span><span lang="en">Arbiter</span></dt><dd><code class="j-arbiter"></code></dd></div>
+      <div><dt><span lang="mn">Хугацаа</span><span lang="en">Deadline</span></dt><dd><span class="j-deadline"></span> <small class="j-left"></small></dd></div>
+      <div><dt><span lang="mn">Түгжигдсэн</span><span lang="en">Locked</span></dt><dd><span class="j-locked"></span> ETH</dd></div>
+    </dl>
+    <div class="progress" title="paid"><i class="j-bar"></i></div>
+    <ol class="ms j-ms"></ol>
+    <div class="actions j-actions"></div>
+  </article>
+</template>
+
+<!-- One milestone row inside a job card -->
+<template id="tpl-ms">
+  <li>
+    <span class="dot"></span>
+    <div>
+      <span class="m-title"></span>
+      <small class="m-state">
+        <span class="mst mst0"><span lang="mn">Хүлээгдэж буй</span><span lang="en">Pending</span></span>
+        <span class="mst mst1"><span lang="mn">Илгээсэн</span><span lang="en">Submitted</span></span>
+        <span class="mst mst2"><span lang="mn">Төлөгдсөн</span><span lang="en">Paid</span></span>
+        <span class="mst mst3"><span lang="mn">Буцаагдсан</span><span lang="en">Refunded</span></span>
+      </small>
+      <a class="m-proof" target="_blank" rel="noopener noreferrer" hidden></a>
+      <small class="m-proof-text" hidden></small>
+    </div>
+    <b><span class="m-amt"></span> ETH</b>
+  </li>
+</template>
+
+<!-- Action blocks. Each button carries data-act, which app.js maps to a contract call. -->
+<template id="act-take">
+  <button data-act="takeJob"><span lang="mn">Ажлыг авах</span><span lang="en">Take job</span></button>
+</template>
+<template id="act-cancel">
+  <button class="ghost" data-act="cancelJob"><span lang="mn">Цуцлах</span><span lang="en">Cancel</span></button>
+</template>
+<template id="act-submit">
+  <input class="a-input" type="url" data-i18n-ph="proofPh">
+  <button class="blue" data-act="submitMilestone"><span lang="mn">Илгээх</span><span lang="en">Submit</span></button>
+</template>
+<template id="act-approve">
+  <button data-act="approveMilestone"><span lang="mn">Зөвшөөрч төлөх</span><span lang="en">Approve &amp; pay</span></button>
+</template>
+<template id="act-claim">
+  <button data-act="claimAfterReview"><span lang="mn">Хугацаа өнгөрсөн — мөнгөө авах</span><span lang="en">Review period over — claim</span></button>
+</template>
+<template id="act-review-wait">
+  <span class="hint"><span lang="mn">Автомат төлбөр хүртэл:</span><span lang="en">Auto-pay in:</span> <b class="a-left"></b></span>
+</template>
+<template id="act-refund">
+  <button class="ghost" data-act="refundAfterDeadline"><span lang="mn">Хугацаа хэтэрсэн — буцаан авах</span><span lang="en">Deadline missed — refund</span></button>
+</template>
+<template id="act-dispute">
+  <button class="danger small" data-act="openDispute"><span lang="mn">Маргаан нээх</span><span lang="en">Open dispute</span></button>
+</template>
+<template id="act-resolve">
+  <span class="hint">
+    <span lang="mn">Та арбитр. Үлдсэн мөнгөний хэдэн хувийг фрилансерт өгөхийг шийднэ үү.</span>
+    <span lang="en">You are the arbiter. Decide what percent of the remaining funds goes to the freelancer.</span>
+  </span>
+  <input class="a-input" type="number" min="0" max="100" data-i18n-ph="percentPh">
+  <button class="purple" data-act="resolveDispute"><span lang="mn">Шийдвэрлэх</span><span lang="en">Resolve</span></button>
+</template>
+<template id="act-rate">
+  <span class="hint">
+    <span class="a-for-freelancer"><span lang="mn">Фрилансерыг үнэлэх:</span><span lang="en">Rate the freelancer:</span></span>
+    <span class="a-for-client"><span lang="mn">Захиалагчийг үнэлэх:</span><span lang="en">Rate the client:</span></span>
+  </span>
+  <div class="rate-stars">
+    <button class="ghost small" data-act="rate" data-score="1">★</button>
+    <button class="ghost small" data-act="rate" data-score="2">★★</button>
+    <button class="ghost small" data-act="rate" data-score="3">★★★</button>
+    <button class="ghost small" data-act="rate" data-score="4">★★★★</button>
+    <button class="ghost small" data-act="rate" data-score="5">★★★★★</button>
+  </div>
+</template>
+<template id="act-rated">
+  <span class="hint">✓ <span lang="mn">Та үнэлсэн</span><span lang="en">You rated</span></span>
+</template>
+
+<!-- Milestone input row in the create form -->
+<template id="tpl-msrow">
+  <div class="msrow">
+    <input class="msTitle" required maxlength="80" data-i18n-ph="msTitlePh">
+    <input class="msAmt" type="number" min="0.000001" step="any" required placeholder="ETH">
+    <button type="button" class="ghost msDel" aria-label="Remove">×</button>
+  </div>
+</template>
+
+<!-- Profile stats -->
+<template id="tpl-profile">
+  <div class="stat">
+    <div class="k"><span lang="mn">Татах боломжтой үлдэгдэл</span><span lang="en">Withdrawable balance</span></div>
+    <div class="v"><span class="p-bal"></span> ETH
+      <button class="small p-withdraw" data-act="withdraw"><span lang="mn">Татаж авах</span><span lang="en">Withdraw</span></button>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="k"><span lang="mn">Нийт олсон</span><span lang="en">Total earned</span></div>
+    <div class="v"><span class="p-earned"></span> ETH</div>
+  </div>
+  <div class="stat">
+    <div class="k"><span lang="mn">Үнэлгээ</span><span lang="en">Rating</span></div>
+    <div class="v p-rating"></div>
+  </div>
+</template>
+
+<template id="tpl-rating">
+  <span><span class="stars r-stars"></span> <span class="r-avg"></span>
+    <small>(<span class="r-count"></span> <span lang="mn">үнэлгээ</span><span lang="en">reviews</span>)</small></span>
+</template>
+<template id="tpl-norating">
+  <span class="muted"><span lang="mn">Үнэлгээ алга</span><span lang="en">No ratings yet</span></span>
+</template>
 
 <script src="app.js"></script>
 </body>
